@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NEXUS NEWS - Immersive Terminal</title>
+<style>
+/* ---------------- RESET & CORE ---------------- */
+* { margin:0; padding:0; box-sizing:border-box; font-family: "Segoe UI", sans-serif; }
+
+body {
+    height: 100vh;
+    width: 100vw;
+    overflow: hidden;
+    background: #0f172a;
+    color: white;
+    transition: background 1s ease;
+}
+
+/* ---------------- DYNAMIC BACKGROUNDS ---------------- */
+.world-container {
+    position: absolute; width: 100%; height: 100%;
+    z-index: -2;
+    transition: background 1s ease;
+}
+
+/* CATEGORY COLORS (Applied via JS) */
+body[data-cat="TECH"] .world-container {
+    background: radial-gradient(circle at top right, #3b0764 0%, #020617 100%);
+}
+body[data-cat="WORLD"] .world-container {
+    background: radial-gradient(circle at top right, #0f766e 0%, #020617 100%);
+}
+body[data-cat="FINANCE"] .world-container {
+    background: radial-gradient(circle at top right, #b45309 0%, #020617 100%);
+}
+
+/* Background Grid */
+.grid-lines {
+    position: absolute; width: 100%; height: 100%;
+    background-image: 
+        linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px);
+    background-size: 60px 60px;
+    mask-image: radial-gradient(circle at center, black 40%, transparent 80%);
+    z-index: -1;
+}
+
+/* ---------------- THE VISUAL STAGE (RIGHT SIDE) ---------------- */
+.visual-stage {
+    position: absolute;
+    top: 0;
+    right: 0;           /* Anchor strictly to the RIGHT */
+    width: 50vw;        /* Take up exactly 50% of the screen */
+    height: 100vh;
+    
+    /* Remove old centering hacks */
+    left: auto;
+    transform: none; 
+    
+    /* Center the image INSIDE this right-hand box */
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    
+    pointer-events: none;
+    z-index: 10;
+    transition: all 1s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.hero-img {
+    /* FIX: Stack images on top of each other */
+    position: absolute; 
+    
+    /* Keep existing sizing */
+    max-width: 80%;
+    max-height: 60vh;
+    width: auto;
+    
+    box-shadow: 0 50px 100px rgba(0,0,0,0.5);
+    border-radius: 20px;
+    object-fit: cover;
+    
+    transition: 0.5s ease-out;
+    opacity: 0;
+    transform: scale(0.9) translateY(20px);
+    
+    /* Important: The animation needs to be here too */
+    animation: floaty 6s ease-in-out infinite;
+}
+
+/* Ensure the active one is visible */
+.hero-img.active {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+    z-index: 2; /* Make sure active image is on top */
+}
+
+/* ---------------- TEXT HUD (LEFT SIDE) ---------------- */
+/* Force text to stay in the LEFT half */
+#sec-headlines {
+    width: 50vw;       /* Strict limit */
+    left: 0;
+    padding-right: 50px; /* Safety buffer */
+}
+
+/* ---------------- READING MODE (Step 2) ---------------- */
+/* When reading, move the image to the LEFT */
+body[data-step="2"] .visual-stage {
+    right: auto;      /* Release right anchor */
+    left: 0;          /* Anchor to left */
+    width: 40vw;      /* Shrink slightly */
+}
+
+/* ---------------- ANIMATIONS ---------------- */
+@keyframes floaty {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-15px); }
+}
+
+/* ---------------- UI LAYER ---------------- */
+section {
+    position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+    padding: 40px;
+    display: flex; flex-direction: column; justify-content: space-between;
+    transition: 0.5s;
+    opacity: 0; visibility: hidden; pointer-events: none;
+}
+section.active { opacity: 1; visibility: visible; pointer-events: all; }
+
+/* HEADER */
+nav {
+    display: flex; justify-content: space-between; align-items: center;
+    border-bottom: 1px solid rgba(255,255,255,0.1);
+    padding-bottom: 20px;
+    z-index: 50;
+}
+.brand { font-size: 24px; font-weight: 900; letter-spacing: -1px; }
+.ticker { font-family: monospace; color: #94a3b8; font-size: 12px; }
+
+/* SECTION 1: HEADLINES HUD */
+.headline-hud {
+    display: flex; justify-content: space-between; align-items: flex-end;
+}
+
+.main-text { max-width: 600px; }
+.category-tag {
+    font-size: 12px; font-weight: 700; letter-spacing: 2px;
+    background: white; color: black; padding: 5px 10px;
+    display: inline-block; margin-bottom: 20px;
+}
+.headline-title {
+    font-size: 60px; font-weight: 800; line-height: 0.95;
+    text-transform: uppercase; margin-bottom: 20px;
+    text-shadow: 0 10px 30px rgba(0,0,0,0.5);
+}
+.meta-data {
+    font-family: monospace; color: #94a3b8; display: flex; gap: 20px;
+}
+
+.nav-controls {
+    display: flex; gap: 10px;
+}
+.nav-btn {
+    width: 60px; height: 60px;
+    border: 1px solid rgba(255,255,255,0.3);
+    background: rgba(0,0,0,0.3); backdrop-filter: blur(5px);
+    color: white; border-radius: 50%;
+    cursor: pointer; transition: 0.3s;
+    font-size: 20px;
+}
+.nav-btn:hover { background: white; color: black; transform: scale(1.1); }
+.read-btn {
+    padding: 20px 50px; background: white; color: black;
+    font-weight: 900; border: none; cursor: pointer;
+    clip-path: polygon(10% 0, 100% 0, 100% 100%, 0 100%, 0 30%);
+    transition: 0.3s;
+}
+.read-btn:hover { transform: translateY(-5px); box-shadow: 0 10px 20px rgba(255,255,255,0.2); }
+
+/* SECTION 2: ARTICLE READER (Glassmorphism) */
+.reader-panel {
+    position: absolute; right: 0; top: 0; bottom: 0;
+    width: 50vw;
+    background: rgba(15, 23, 42, 0.95); /* Slightly darker for readability */
+    backdrop-filter: blur(20px);
+    border-left: 1px solid rgba(255,255,255,0.1);
+    padding: 80px 60px;
+    
+    /* FIX: Push it fully off-screen including the button */
+    transform: translateX(calc(100% + 100px));
+    
+    transition: transform 0.8s cubic-bezier(0.2, 0.8, 0.2, 1);
+    display: flex; flex-direction: column;
+    
+    /* FIX: Higher Z-Index than Nav Bar */
+    z-index: 60;
+}
+
+body[data-step="2"] .reader-panel { transform: translateX(0); }
+
+/* READING MODE: Move image to left */
+body[data-step="2"] .visual-stage {
+    right: auto;
+    left: 0;
+    width: 40vw;
+}
+
+.article-content { overflow-y: auto; padding-right: 20px; }
+.article-content h1 { font-size: 40px; margin-bottom: 30px; line-height: 1.1; }
+.article-content p { font-size: 18px; line-height: 1.6; color: #cbd5e1; margin-bottom: 20px; }
+
+.author-block { display: flex; align-items: center; gap: 15px; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 20px; margin-top: 40px; }
+.author-avatar { 
+    width: 50px; 
+    height: 50px; 
+    border-radius: 50%; 
+    object-fit: cover; /* Ensures the photo isn't stretched */
+    border: 2px solid rgba(255,255,255,0.2); 
+    background: #475569; /* Keep grey as a placeholder while loading */
+}
+
+.close-reader {
+    position: absolute; top: 30px; left: -60px;
+    background: rgba(255,255,255,0.1); color: white;
+    width: 40px; height: 40px; border: none; border-radius: 50%;
+    cursor: pointer; display: grid; place-items: center;
+    transition: 0.3s;
+}
+.close-reader:hover { background: white; color: black; transform: scale(1.1); }
+
+/* ---------------- KEYBOARD LEGEND ---------------- */
+.keyboard-legend { position: absolute; bottom: 40px; right: 40px; display: flex; flex-direction: column; gap: 10px; z-index: 100; pointer-events: none; align-items: flex-end; }
+.key-row { display: flex; gap: 10px; align-items: center; color: rgba(255,255,255,0.5); font-size: 10px; font-weight: 700; transition: opacity 0.3s; }
+.k-btn { border: 1px solid rgba(255,255,255,0.3); border-radius: 5px; padding: 4px 8px; min-width: 24px; text-align: center; color: white; font-family: monospace; font-size: 12px; }
+.k-btn.pressed { background: white; color: black; transform: translateY(2px); }
+
+/* Progress Bar */
+.progress-container { position: absolute; bottom: 0; left: 0; width: 100%; height: 4px; background: rgba(255,255,255,0.1); }
+.progress-bar { height: 100%; background: #38bdf8; width: 0%; transition: 0.3s; }
+
+</style>
+</head>
+<body data-step="1" data-cat="TECH">
+
+    <div class="world-container">
+        <div class="grid-lines"></div>
+    </div>
+
+    <nav style="position: absolute; top: 0; width: 100%; padding: 30px 40px;">
+        <div class="brand">NEXUS<span style="color:#38bdf8">.NEWS</span></div>
+        <div class="ticker">LIVE: MARKET UP 2.4% // SPACE-X LAUNCH CONFIRMED // AI REGULATION PASSED</div>
+    </nav>
+
+    <div class="visual-stage">
+        </div>
+
+    <section id="sec-headlines" class="active">
+        <div style="flex-grow:1"></div> <div class="headline-hud">
+            <div class="main-text">
+                <span class="category-tag" id="hl-cat">TECHNOLOGY</span>
+                <h1 class="headline-title" id="hl-title">Loading News...</h1>
+                <div class="meta-data">
+                    <span id="hl-date">OCT 24, 2025</span>
+                    <span id="hl-author">BY ALARA VEX</span>
+                    <span>4 MIN READ</span>
+                </div>
+            </div>
+
+            <div class="nav-controls">
+                <button class="nav-btn" onclick="cycleNews(-1)">←</button>
+                <button class="nav-btn" onclick="cycleNews(1)">→</button>
+                <button class="read-btn" onclick="openArticle()">READ STORY</button>
+            </div>
+        </div>
+    </section>
+
+    <div class="reader-panel">
+        <button class="close-reader" onclick="closeArticle()">✕</button>
+        <div class="article-content">
+            <span style="color:#38bdf8; font-weight:bold; letter-spacing:1px; font-size:12px;">FULL REPORT</span>
+            <h1 id="art-title">Headline Goes Here</h1>
+            <div id="art-body">
+                </div>
+            
+            <div class="author-block">
+    <img id="art-avatar" class="author-avatar" src="" alt="Author">
+    
+    <div>
+        <div style="font-weight:bold" id="art-author">Author Name</div>
+        <div style="font-size:12px; color:#94a3b8">Senior Correspondent</div>
+    </div>
+</div>
+        </div>
+    </div>
+
+    <div class="keyboard-legend">
+        <div class="key-row" id="row-nav">
+            <div style="display:flex; gap:5px">
+                <span class="k-btn">←</span><span class="k-btn">→</span>
+            </div>
+            <span>BROWSE</span>
+        </div>
+        <div class="key-row" id="row-enter">
+            <span class="k-btn" style="width:auto; padding:4px 12px">ENTER</span>
+            <span>READ</span>
+        </div>
+        <div class="key-row" id="row-esc" style="opacity:0.3">
+            <span class="k-btn" style="width:auto; padding:4px 12px">ESC</span>
+            <span>CLOSE</span>
+        </div>
+    </div>
+
+    <div class="progress-container"><div class="progress-bar" id="p-bar"></div></div>
+
+<script>
+    // --- DATA STORE ---
+    const articles = [
+        {
+            category: "TECH",
+            title: "Quantum Leap: The First Consumer Q-Chip",
+            date: "OCT 24, 2025",
+            author: "Sarah Jenkings",
+            img: "https://qant.com/wp-content/uploads/2023/06/Q.ANT-A-Q.ANT-employee-inspecting-a-quantum-chip-scaled.jpg", 
+            avatar: "https://randomuser.me/api/portraits/women/45.jpg",
+            align: "left",
+            body: `The world of computing changed forever this morning. Silicon Valley giant Nucleus unveiled the Q-1, the first quantum processor designed for consumer hardware.<br><br>While not a full quantum computer, the hybrid chip allows for probabilistic processing that speeds up AI tasks by 4000%. "This isn't just a speed upgrade," says CEO Elara Vance. "This is a new way of thinking about logic."<br><br>Analysts predict a massive shift in the laptop market by Q3 2026.`
+        },
+        {
+            category: "WORLD",
+            title: "Global Summit: The Arctic Accord Signed",
+            date: "OCT 23, 2025",
+            author: "Marcus Thorne",
+            img: "https://images.unsplash.com/photo-1451187580459-43490279c0fa?q=80&w=2072&auto=format&fit=crop",
+            avatar: "https://randomuser.me/api/portraits/men/32.jpg",
+            body: `In a historic moment for international diplomacy, 14 nations have signed the Arctic Accord, designating the North Pole as a unified scientific preservation zone.<br><br>The treaty bans resource extraction for the next 99 years. Critics argued the economic cost is too high, but proponents suggest the climate data preserved will be priceless.<br><br>The signing ceremony took place on the Icebreaker 'Polaris'.`
+        },
+        {
+            category: "FINANCE",
+            title: "Crypto Markets Stabilize After Regulation",
+            date: "OCT 22, 2025",
+            author: "Jin Wei",
+            img: "https://news-images.dhan.co/crypto-market-tumbles-1-5-billion-in-bullish-bets-wiped-out.jpg",
+            avatar: "https://randomuser.me/api/portraits/women/44.jpg",
+            body: `The volatility that has defined cryptocurrency for two decades may finally be over. With the passing of the G20 Digital Asset Framework, major coins saw a variance of less than 0.5% this week.<br><br>Institutional investors are flooding back into the market. "It's boring now," says trader Mike Ross. "But boring is good for business."`
+        }
+    ];
+
+    let currentIndex = 0;
+    const stage = document.querySelector('.visual-stage');
+
+    // --- INIT ---
+    function init() {
+        articles.forEach((art, i) => {
+            const img = document.createElement('img');
+            img.src = art.img;
+            img.classList.add('hero-img');
+            if(i === 0) img.classList.add('active');
+            img.id = `img-${i}`;
+            stage.appendChild(img);
+        });
+        updateUI();
+    }
+
+    // --- NAVIGATION ---
+    function cycleNews(dir) {
+        if(document.body.getAttribute('data-step') === "2") return; 
+
+        document.getElementById(`img-${currentIndex}`).classList.remove('active');
+        currentIndex += dir;
+        if(currentIndex < 0) currentIndex = articles.length - 1;
+        if(currentIndex >= articles.length) currentIndex = 0;
+        document.getElementById(`img-${currentIndex}`).classList.add('active');
+
+        updateUI();
+    }
+
+    function updateUI() {
+        const art = articles[currentIndex];
+        document.body.setAttribute('data-cat', art.category);
+
+        const textElements = [document.getElementById('hl-title'), document.getElementById('hl-cat')];
+        textElements.forEach(el => el.style.opacity = 0);
+
+        setTimeout(() => {
+            document.getElementById('hl-cat').innerText = art.category;
+            document.getElementById('hl-title').innerText = art.title;
+            document.getElementById('hl-date').innerText = art.date;
+            document.getElementById('hl-author').innerText = "BY " + art.author.toUpperCase();
+            
+            const progress = ((currentIndex + 1) / articles.length) * 100;
+            document.getElementById('p-bar').style.width = `${progress}%`;
+
+            textElements.forEach(el => el.style.opacity = 1);
+        }, 200);
+    }
+
+    // --- VIEW MODES ---
+    function openArticle() {
+        document.body.setAttribute('data-step', "2");
+        const art = articles[currentIndex];
+        document.getElementById('art-title').innerText = art.title;
+        document.getElementById('art-body').innerHTML = `<p>${art.body}</p>`; 
+        document.getElementById('art-author').innerText = art.author;
+        document.getElementById('art-avatar').src = art.avatar;
+
+        document.getElementById('row-nav').style.opacity = 0.3;
+        document.getElementById('row-enter').style.opacity = 0.3;
+        document.getElementById('row-esc').style.opacity = 1;
+    }
+
+    function closeArticle() {
+        document.body.setAttribute('data-step', "1");
+
+        document.getElementById('row-nav').style.opacity = 1;
+        document.getElementById('row-enter').style.opacity = 1;
+        document.getElementById('row-esc').style.opacity = 0.3;
+    }
+
+    // --- KEYBOARD ---
+    document.addEventListener('keydown', (e) => {
+        const step = document.body.getAttribute('data-step');
+        highlightKey(e.key);
+
+        if(step === "1") {
+            if(e.key === "ArrowLeft") cycleNews(-1);
+            if(e.key === "ArrowRight") cycleNews(1);
+            if(e.key === "Enter") openArticle();
+        } else {
+            if(e.key === "Escape") closeArticle();
+        }
+    });
+
+    document.addEventListener('keyup', (e) => removeHighlight(e.key));
+
+    function highlightKey(key) {
+        let btns = [];
+        if(key === "ArrowLeft") btns.push(document.querySelectorAll('.k-btn')[0]);
+        if(key === "ArrowRight") btns.push(document.querySelectorAll('.k-btn')[1]);
+        if(key === "Enter") btns.push(document.querySelectorAll('.k-btn')[2]);
+        if(key === "Escape") btns.push(document.querySelectorAll('.k-btn')[3]);
+        btns.forEach(b => b?.classList.add('pressed'));
+    }
+
+    function removeHighlight(key) {
+        document.querySelectorAll('.k-btn').forEach(b => b.classList.remove('pressed'));
+    }
+
+    init();
+
+</script>
+</body>
+</html>
